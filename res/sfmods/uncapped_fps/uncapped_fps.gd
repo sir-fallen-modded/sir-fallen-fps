@@ -1,0 +1,222 @@
+extends Node
+## Uncapped FPS (autoload SFUncappedFps, replacing Core's stub).
+##
+## Settings > Display gets two rows (through SFCore.add_settings):
+##   Frame Rate  60 (Default) / 120 / 144 / 165 / 240 / 280 / 360 / 480 / Monitor
+##   Show FPS    an FPS counter at the top right, under the timer and any other
+##               mod's readouts (H hides it with the modded HUD)
+## Saved in user://sf_uncapped_fps.cfg (the modded save folder).
+##
+## The physics tick rate follows the frame rate on its own: the smallest
+## multiple of 60 at or above it (144 -> 180, 280 -> 300), at most 480. Above 60,
+## Core's player runs sub-tick (sfmods/core/subtick.gd): the game's 60 Hz rules,
+## moved in 1/S slices, with a jump starting when you press it. At 60 it is the
+## game as shipped.
+##
+## The game stays at its own 60 ticks while TAS is on (TAS counts in 60 Hz
+## frames and changes the tick rate itself to fast-forward; the frame rate is
+## held at 60 too, so nothing draws in between), in the opening
+## cutscene (Akamaru moves one frame per tick), and in levels with the Sir
+## Downwell or April Fools player (their own player scripts, no sub-tick).
+
+const RATES: = [60, 120, 144, 165, 240, 280, 360, 480, 0]     # 0 = the monitor's refresh rate
+const LABELS: = ["60 (Default)", "120", "144", "165", "240", "280", "360", "480", "Monitor"]
+const MAX_SLICES: = 8                                        # 480 ticks a second
+const CFG_PATH: = "user://sf_uncapped_fps.cfg"
+const OWN_TICK_SCENES: = ["res://levels/opening_scene.tscn"]
+const OWN_PLAYER_SCENES: = [
+	"res://levels/other_levels/sir_downwell/player_downwell.tscn",
+	"res://levels/limited_time_levels/april_fools_levels/player_fools_2025.tscn",
+]
+# The right-hand HUD column (the 1920x1080 view): the speedrun timer is 16-77, and
+# Practice's readouts start right under it at 75, 25 px a row.
+const HUD_TOP: = 16
+const HUD_ROW_0: = 75
+const HUD_ROW: = 25
+
+# The settings rows read and write these two (the keys are their names).
+var sf_frame_rate: = 0       # index into RATES
+var sf_show_fps: = false
+
+var _slices: = 1             # engine ticks per 60 Hz tick, while not held at 60
+var _tas_on: = false
+var _scene_own_tick: = false
+var _scene_id: = 0
+var _started: = false        # first frame done: the tick rate is ours to set from here
+var _applied_ticks: = -1
+var _monitor_check: = 0.0
+var _fps_label: Label
+var _timer_label = null            # the speedrun timer in this scene's HUD, if any
+
+
+func _ready() -> void :
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_load()
+	SFCore.add_settings("display", self, [
+		{"type": "option", "label": "Frame Rate", "key": "sf_frame_rate", "items": LABELS},
+		{"type": "toggle", "label": "Show FPS", "key": "sf_show_fps"},
+	])
+	_make_fps_label()
+	_apply_frame_rate()
+
+
+# --- what Core asks (keep in step with Core's stubs/uncapped_fps.gd) ----------
+
+func active() -> bool:
+	return _started and _slices > 1 and not _held_at_60()
+
+
+func slices() -> int:
+	return _slices
+
+
+func tick_mult() -> int:
+	return _slices if active() else 1
+
+
+func render_save_threshold() -> int:
+	if Engine.max_fps == 60:
+		return 60
+	return maxi(60, roundi(Engine.get_frames_per_second()))
+
+
+## Called by the settings rows after a change.
+func settings_changed() -> void :
+	_save()
+	_apply_frame_rate()
+
+
+# --- rates ---------------------------------------------------------------------
+
+func _held_at_60() -> bool:
+	return _tas_on or _scene_own_tick
+
+
+func _target_fps() -> int:
+	var r: int = RATES[clampi(sf_frame_rate, 0, RATES.size() - 1)]
+	if r > 0:
+		return r
+	var hz: = DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen())
+	return roundi(hz) if hz > 0.0 else 60
+
+
+func _apply_frame_rate() -> void :
+	var r: int = RATES[clampi(sf_frame_rate, 0, RATES.size() - 1)]
+	# Monitor: no cap of our own; vsync holds it to the refresh rate.
+	# TAS: 60 FPS as well as 60 ticks (its frames are 60 Hz frames).
+	Engine.max_fps = 60 if _tas_on else (r if r > 0 else 0)
+	_slices = clampi(ceili(_target_fps() / 60.0 - 0.01), 1, MAX_SLICES)
+	_apply_ticks()
+
+
+func _apply_ticks() -> void :
+	if not _started:
+		return     # TAS reads the tick rate in its _ready: leave it at 60 until then
+	var ticks: = 60 if _held_at_60() else 60 * _slices
+	if ticks == _applied_ticks:
+		return
+	# While TAS is on it owns the tick rate (fast-forward changes it): hand it 60
+	# once and stay out of the way.
+	_applied_ticks = ticks
+	Engine.physics_ticks_per_second = ticks
+	Engine.max_physics_steps_per_frame = 8 * (ticks / 60)
+
+
+func _process(delta: float) -> void :
+	_started = true
+	var t = get_node_or_null("/root/TASManager")
+	var tas_now: bool = t != null and bool(t.get("enabled"))
+	if tas_now != _tas_on:
+		_tas_on = tas_now
+		_apply_frame_rate()
+	var cs: = get_tree().current_scene
+	var sid: = cs.get_instance_id() if cs != null else 0
+	if sid != _scene_id:
+		_scene_id = sid
+		_scene_own_tick = _needs_own_tick(cs)
+		_timer_label = cs.find_child("global_timer", true, false) if cs != null else null
+		if _timer_label != null:
+			_timer_label = _timer_label.get_node_or_null("Label")
+	# Monitor: the window may move to a screen with another refresh rate.
+	if RATES[clampi(sf_frame_rate, 0, RATES.size() - 1)] == 0:
+		_monitor_check -= delta
+		if _monitor_check <= 0.0:
+			_monitor_check = 1.0
+			_slices = clampi(ceili(_target_fps() / 60.0 - 0.01), 1, MAX_SLICES)
+	_apply_ticks()
+	_update_fps_label()
+
+
+func _needs_own_tick(scene: Node) -> bool:
+	if scene == null:
+		return false
+	if OWN_TICK_SCENES.has(str(scene.scene_file_path)):
+		return true
+	# Once per scene change; checks every node, whatever its type.
+	for n in scene.find_children("*", "", true, false):
+		if OWN_PLAYER_SCENES.has(str(n.scene_file_path)):
+			return true
+	return false
+
+
+# --- the FPS counter (moved here from Practice: same place, same look) ---------
+
+func _make_fps_label() -> void :
+	var canvas: = CanvasLayer.new()
+	canvas.layer = 99
+	_fps_label = Label.new()
+	_fps_label.name = "FPSOverlay"
+	_fps_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+	_fps_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_fps_label.add_theme_constant_override("outline_size", 2)
+	_fps_label.anchor_left = 1.0
+	_fps_label.anchor_right = 1.0
+	_fps_label.anchor_top = 0.0
+	_fps_label.anchor_bottom = 0.0
+	_fps_label.offset_left = -200
+	_fps_label.offset_right = -16
+	# Placed each frame in _update_fps_label (under the timer and Practice's readouts).
+	_fps_label.offset_top = HUD_TOP
+	_fps_label.offset_bottom = HUD_TOP + HUD_ROW
+	_fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fps_label.visible = false
+	canvas.add_child(_fps_label)
+	add_child(canvas)
+
+
+func _update_fps_label() -> void :
+	if _fps_label == null:
+		return
+	var show: = sf_show_fps and not SFCore.hud_hidden and not _tas_on
+	_fps_label.visible = show
+	if not show:
+		return
+	_fps_label.text = "%d fps" % Engine.get_frames_per_second()
+	# The right-hand HUD builds from the top down: the game's speedrun timer, then
+	# Practice's two speed readouts (75 and 100), then this.
+	var top: = float(HUD_TOP)
+	if _timer_label != null and is_instance_valid(_timer_label) and _timer_label.is_visible_in_tree():
+		top = float(HUD_ROW_0)
+	var speed_hud = get_node_or_null("/root/SFSpeedHud")
+	if speed_hud != null and not SFCore.hud_hidden:
+		top = float(HUD_ROW_0 + 2 * HUD_ROW)
+	_fps_label.offset_top = top
+	_fps_label.offset_bottom = top + HUD_ROW
+
+
+# --- settings file ---------------------------------------------------------------
+
+func _load() -> void :
+	var cfg: = ConfigFile.new()
+	if cfg.load(CFG_PATH) != OK:
+		return
+	sf_frame_rate = clampi(int(cfg.get_value("uncapped_fps", "frame_rate", 0)), 0, RATES.size() - 1)
+	sf_show_fps = bool(cfg.get_value("uncapped_fps", "show_fps", false))
+
+
+func _save() -> void :
+	var cfg: = ConfigFile.new()
+	cfg.set_value("uncapped_fps", "frame_rate", sf_frame_rate)
+	cfg.set_value("uncapped_fps", "show_fps", sf_show_fps)
+	cfg.save(CFG_PATH)
