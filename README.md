@@ -43,9 +43,11 @@ folder**. Modded play has its own save (see "Testing in the game safely" in
 
 ## Status
 
-Moving to the SF API (sf_api 2) for the public version. The sub-tick engine
-moves from Core into this mod. Until then it uses Core's copy through the bridge
-for old mods. Version stays `1.0.0` until the public release.
+On the SF API (manifest 2, sf_api 2). The sub-tick engine is part of this mod
+(`res/sfmods/uncapped_fps/subtick.gd`); the mod owns the player's physics tick
+(claim `player_tick`). Not yet tested in the game: see
+[TEST_PLAN_uncapped_fps.md](TEST_PLAN_uncapped_fps.md). Version stays `1.0.0`
+until the public release.
 
 ## Contributing and rules
 
