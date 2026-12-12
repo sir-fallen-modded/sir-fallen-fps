@@ -1,0 +1,57 @@
+# Uncapped FPS
+
+Play Sir Fallen at up to 480 FPS with the same physics.
+
+A mod for the [Sir Fallen Mod Manager](../../sf-mod-manager/README.md).
+Repo: `https://github.com/<org>/uncapped_fps` (TODO: org name).
+
+## What it does
+
+- Adds two settings in **Settings > Display**:
+  - **Frame Rate:** 60 (the normal game) up to 480, or Monitor.
+  - **Show FPS:** an FPS counter. H hides it.
+- Above 60 FPS it runs the game's 60 Hz rules in small steps ("sub-tick"), drawn
+  at your frame rate, so the physics stays the same. Jumps start the moment you
+  press.
+- The TAS still runs at 60 FPS.
+
+## Keys
+
+| Key | What it does |
+|---|---|
+| H | Hides or shows the modded HUD, including the FPS counter |
+
+## Requirements
+
+- Sir Fallen on Steam, run through the Sir Fallen Mod Manager.
+- Sir Fallen Core 1.0.0 or newer (built into the manager).
+- It owns the player's physics tick, so it can't run with another mod that does
+  the same.
+
+## Build and test
+
+From `../../sf-sdk` (see its README for setup):
+
+```powershell
+.\sfmod.ps1 check uncapped_fps
+.\sfmod.ps1 build uncapped_fps      # dist\uncapped_fps-1.0.0.zip
+```
+
+To try a change in the game, add this folder in the manager with **Add mod
+folder**. Modded play has its own save (see "Testing in the game safely" in
+[sf-sdk/CONTRIBUTING.md](../../sf-sdk/CONTRIBUTING.md)).
+
+## Status
+
+Moving to the SF API (sf_api 2) for the public version. The sub-tick engine
+moves from Core into this mod. Until then it uses Core's copy through the bridge
+for old mods. Version stays `1.0.0` until the public release.
+
+## Contributing and rules
+
+[CONTRIBUTING.md](CONTRIBUTING.md). Every listed mod follows the
+[mod rules](../../sf-mods-index/MOD_RULES.md).
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
