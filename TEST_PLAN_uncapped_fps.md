@@ -1,3 +1,5 @@
+> **Merged into [sf-sdk/TEST_PLAN.md](../../sf-sdk/TEST_PLAN.md) (Wave 3, 2026-12-12). Follow that one; this file is kept for reference.**
+
 # Test plan: Uncapped FPS on the SF API (area B, 2026-12-11) — ALL UNTESTED
 
 Nothing here has run in the game. The agent never starts the game or Godot.
