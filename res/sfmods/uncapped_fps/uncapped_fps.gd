@@ -1,5 +1,5 @@
 extends Node
-## Uncapped FPS (autoload SFUncappedFps, replacing Core's stub).
+## Uncapped FPS (autoload SFUncappedFps).
 ##
 ## Settings > Display gets two rows (through SFCore.add_settings):
 ##   Frame Rate  60 (Default) / 120 / 144 / 165 / 240 / 280 / 360 / 480 / Monitor
@@ -9,9 +9,10 @@ extends Node
 ##
 ## The physics tick rate follows the frame rate on its own: the smallest
 ## multiple of 60 at or above it (144 -> 180, 280 -> 300), at most 480. Above 60,
-## Core's player runs sub-tick (sfmods/core/subtick.gd): the game's 60 Hz rules,
-## moved in 1/S slices, with a jump starting when you press it. At 60 it is the
-## game as shipped.
+## the player runs sub-tick (subtick.gd, next to this file): the game's 60 Hz
+## rules, moved in 1/S slices, with a jump starting when you press it. At 60 it
+## is the game as shipped. This node owns the player's physics tick through the
+## SF API (SFCore.set_player_tick_owner, SPEC 3.4; manifest claim "player_tick").
 ##
 ## The game stays at its own 60 ticks while TAS is on (TAS counts in 60 Hz
 ## frames and changes the tick rate itself to fast-forward; the frame rate is
@@ -33,6 +34,7 @@ const OWN_PLAYER_SCENES: = [
 const HUD_TOP: = 16
 const HUD_ROW_0: = 75
 const HUD_ROW: = 25
+const SubTick = preload("res://sfmods/uncapped_fps/subtick.gd")
 
 # The settings rows read and write these two (the keys are their names).
 var sf_frame_rate: = 0       # index into RATES
@@ -47,6 +49,7 @@ var _applied_ticks: = -1
 var _monitor_check: = 0.0
 var _fps_label: Label
 var _timer_label = null            # the speedrun timer in this scene's HUD, if any
+var _engines: = {}                 # player instance id -> sub-tick engine (subtick.gd)
 
 
 func _ready() -> void :
@@ -56,11 +59,71 @@ func _ready() -> void :
 		{"type": "option", "label": "Frame Rate", "key": "sf_frame_rate", "items": LABELS},
 		{"type": "toggle", "label": "Show FPS", "key": "sf_show_fps"},
 	])
+	# The player's physics tick (SPEC 3.4). Core refuses it without the claim.
+	SFCore.set_player_tick_owner("uncapped_fps", self)
 	_make_fps_label()
 	_apply_frame_rate()
 
 
-# --- what Core asks (keep in step with Core's stubs/uncapped_fps.gd) ----------
+# --- the player tick owner (SFCore.set_player_tick_owner, SPEC 3.4) -------------
+# Core's player link asks these every tick. While active() each player gets a
+# sub-tick engine, made the first time it is needed, that runs its tick.
+
+func _engine(p, make: bool):
+	var id: int = p.get_instance_id()
+	if not _engines.has(id) and make:
+		for k in _engines.keys():
+			if not is_instance_valid(_engines[k].p):
+				_engines.erase(k)
+		_engines[id] = SubTick.new(p, self)
+	return _engines.get(id)
+
+
+func tick_active(_player) -> bool:
+	return active()
+
+
+func player_tick(player, delta: float) -> void :
+	_engine(player, true).step(delta)
+
+
+func player_tick_leave(player) -> void :
+	var e = _engine(player, false)
+	if e != null:
+		e.leave()
+
+
+## Every timer the player starts while this mod is on. False: Core calls t.start().
+func start_timer(player, t: Timer) -> bool:
+	var e = _engine(player, false)
+	if e == null:
+		return false
+	e.start_timer(t)
+	return true
+
+
+func bonus_left(player, t: Timer):
+	var e = _engine(player, false)
+	if e != null and e.on:
+		return e.bonus_left(t)
+	return null
+
+
+func action_just_pressed(player, action: String):
+	var e = _engine(player, false)
+	if e != null and e.on:
+		return e.just_pressed(action)
+	return null
+
+
+func action_just_released(player, action: String):
+	var e = _engine(player, false)
+	if e != null and e.on:
+		return e.just_released(action)
+	return null
+
+
+# --- what Core asks: SFCore.tick_mult() / render_save_threshold() ----------------
 
 func active() -> bool:
 	return _started and _slices > 1 and not _held_at_60()
@@ -124,8 +187,8 @@ func _apply_ticks() -> void :
 
 func _process(delta: float) -> void :
 	_started = true
-	var t = get_node_or_null("/root/TASManager")
-	var tas_now: bool = t != null and bool(t.get("enabled"))
+	# An input provider (the TAS) drives the player in 60 Hz frames: hold at 60.
+	var tas_now: bool = SFCore.input_active()
 	if tas_now != _tas_on:
 		_tas_on = tas_now
 		_apply_frame_rate()
