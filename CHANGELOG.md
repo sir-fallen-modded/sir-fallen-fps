@@ -15,3 +15,7 @@
   normal game: a press anywhere in the two ticks after your head or side touches
   a wall gives the same wall jump, so head jump into foot jump lines up the same
   every time.
+- Jumps keep the game's timing: every jump press and release is read on the
+  next 60 Hz tick, as at 60 FPS. (Tested against starting the jump at the press;
+  this felt better and gives the normal game's results.) The test setting and
+  jump log are gone.

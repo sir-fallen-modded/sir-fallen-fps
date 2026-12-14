@@ -11,8 +11,8 @@ Repo: `https://github.com/<org>/uncapped_fps` (TODO: org name).
   - **Frame Rate:** 60 (the normal game) up to 480, or Monitor.
   - **Show FPS:** an FPS counter. H hides it.
 - Above 60 FPS it runs the game's 60 Hz rules in small steps ("sub-tick"), drawn
-  at your frame rate, so the physics stays the same. Jumps start the moment you
-  press.
+  at your frame rate, so the physics stays the same. Every press is read on the
+  game's own 60 Hz ticks, so jumps keep their normal timing too.
 - The TAS still runs at 60 FPS.
 
 ## Keys

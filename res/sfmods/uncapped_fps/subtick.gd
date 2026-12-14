@@ -12,15 +12,13 @@ extends RefCounted
 ## 1/S slice every engine tick, so a tick's move is spread over its 1/60 s and
 ## the knight moves smoothly at the frame rate.
 ##
-## A jump press, or a release that cuts a jump short, starts the next 60 Hz tick
-## at once, so the grid restarts from your press. A jump replaces velocity.y,
-## so the arc after it is the game's arc, started when you pressed. Two kinds of
-## press wait for the tick boundary, exactly as every press does in the game:
-##   - on the tick the knight lands or runs off an edge (_defer_press), which
-##     keeps the one-tick windows: the no-direction bhop, the slope jump, coyote;
-##   - a press that can only set the jump buffer.
-## Velocity, position or state changed by something else between slices
-## (springs, stomps, death, respawn, sand) also starts the next tick at once.
+## Every jump press and release is read at the next 60 Hz tick, exactly as in
+## the game, so jumps start on the game's own ticks and every jump, timer and
+## one-tick window comes out as at 60 FPS: only the drawing is sliced. (Until
+## 2026-12-14 a press started a tick at once; Frogorian compared the two in game
+## and chose this.) Velocity, position or state changed by something else
+## between slices (springs, stomps, death, respawn, sand) still starts the
+## next tick at once: the slices after it would move with the old velocity.
 ##
 ## Where one 60 Hz move has to come out as the game's single move_and_slide():
 ##   - every slice moves with the tick's velocity (walls and floors stay pressed);
@@ -35,8 +33,8 @@ extends RefCounted
 
 const DT60: = 1.0 / 60.0
 
-## The bhop and ledge bonuses are read off timers. A jump can come sooner than
-## one 60 Hz tick after landing here, which would pay more than the game can.
+## The bhop and ledge bonuses are read off timers. A tick started early (by a
+## spring or a stomp) can read them sooner than the game does: never pay more.
 const KEEP_VANILLA_BONUS_CEILING: = true
 
 const _ACTIONS: = ["jump", "left", "right"]
@@ -64,10 +62,6 @@ var _post: = ""               # its after-move half
 var _state_after_pre: = ""
 var _latch: = {}              # presses / releases since the current tick started
 var _tick_latch: = {}         # the ones the current tick reads
-var _anchor: = false          # start the next tick on this engine tick
-var _press_now: = false       # jump pressed on this engine tick
-var _floor_changed: = false   # the knight landed or left the floor during this tick
-var _wall_entry_tick: = false # this tick switched to wall slide (see _defer_press)
 var _tick_vel: = Vector2.ZERO # the velocity this tick moves with
 var _tick_start_pos: = Vector2.ZERO
 var _last_vel: = Vector2.ZERO
@@ -93,8 +87,6 @@ func leave() -> void :
 		return
 	on = false
 	_started = false
-	_floor_changed = false
-	_wall_entry_tick = false
 	_latch.clear()
 	_tick_latch.clear()
 	for a in _area_base:
@@ -151,78 +143,11 @@ func _eff_wait(t: Timer) -> float:
 # --- input -------------------------------------------------------------------
 
 func _collect_inputs() -> void :
-	_anchor = false
-	_press_now = false
 	for a in _ACTIONS:
 		if Input.is_action_just_pressed(a) or Input.is_action_just_pressed("controller_" + a):
 			_latch["p" + a] = true
-			if a == "jump":
-				_press_now = true
 		if Input.is_action_just_released(a) or Input.is_action_just_released("controller_" + a):
 			_latch["r" + a] = true
-			# Only a release that can cut the jump short starts a tick early: any
-			# other would add a tick boundary, and that moves what the game counts
-			# in ticks (the one tick to jump after landing on a slope).
-			if a == "jump" and p.just_jumped and not p.is_on_floor() and p.velocity.y < - p.jump_force / 2 \
-					and not ufps.jumps_on_tick():
-				_anchor = true
-
-
-## Whether a jump press should wait for the next 60 Hz tick, as every press does
-## in the game, instead of starting one now.
-##
-## A game tick moves the knight its whole way the moment it starts, and a press
-## during it is read at the next one, from where the move ended. When that move
-## lands or runs off an edge, that decides the jump: a ground jump that reads
-## your speed before ground friction (the frame-perfect no-direction bhop) and
-## the one-tick slope jump; or a coyote jump with the ledge bonus. Starting a
-## tick at the press would decide it mid-move instead.
-## A press that can only set the jump buffer waits too: it has nothing to do
-## now, and the game's buffer lasts one tick from the tick that reads it.
-##
-## And a press in the first tick of a wall slide waits (2026-12-14). In the game,
-## when your head or side touches a wall in tick C, tick C+1 reads a press first
-## (with the double jump used it goes in the buffer) and only then switches to
-## wall slide, so the wall jump comes at C+2. A press during C+1 is read at C+2
-## too. Any press across those two ticks gives the same wall jump at C+2, which
-## is what makes head jump into foot jump repeatable. Starting the tick at a
-## press during C+1 made the wall jump earlier, from wherever the knight was.
-func _defer_press(s: int, edelta: float) -> bool:
-	if not _started:
-		return false
-	if _wall_entry_tick and p.state == "wall_slide_state":
-		return true
-	if p.state != "move_state":
-		return false
-	if _floor_changed or _floor_change_ahead(s, edelta):
-		return true
-	if not p.is_on_floor() and not p.in_sand and not p.double_jump \
-			and p.coyote_wall_timer.time_left <= 0.0 and p.coyote_jump_timer.time_left <= 0.0:
-		return true
-	return false
-
-
-## True when the rest of this tick's move will land on a floor (in the air) or
-## run off it (on the floor). Within a tick the velocity doesn't change.
-func _floor_change_ahead(s: int, edelta: float) -> bool:
-	if not _moves or _sub >= s:
-		return false
-	var rest: Vector2 = _tick_vel * edelta * float(s - _sub)
-	if not p.is_on_floor():
-		if rest == Vector2.ZERO:
-			return false
-		var kc: = KinematicCollision2D.new()
-		if not p.test_move(p.global_transform, rest, kc, p.safe_margin):
-			return false
-		return kc.get_angle(p.up_direction) <= p.floor_max_angle + 0.01
-	# On the floor: slide the rest of the way sideways. A wall or an uphill slope
-	# keeps you on the floor. Otherwise: floor within the game's 2 px snap (plus
-	# the tick's own drop) under where you end up?
-	var h: = Vector2(rest.x, 0.0)
-	if h == Vector2.ZERO or p.test_move(p.global_transform, h, null, p.safe_margin):
-		return false
-	var down: = Vector2(0.0, _snap_base + maxf(rest.y, 0.0))
-	return not p.test_move(p.global_transform.translated(h), down, null, p.safe_margin)
 
 
 func _ceiling_normal() -> Vector2:
@@ -239,10 +164,6 @@ func step(edelta: float) -> void :
 	on = true
 	var s: int = ufps.slices()
 	_collect_inputs()
-	# Jump Timing "On the Tick" (a test setting): every press waits for the tick
-	# boundary, as in the game, so only the drawing is sliced.
-	if _press_now and not ufps.jumps_on_tick() and not _defer_press(s, edelta):
-		_anchor = true
 	var start: = false
 	var gap: = DT60
 	if _started and p.global_position != _last_pos:
@@ -252,11 +173,11 @@ func step(edelta: float) -> void :
 		start = true
 	elif _sub >= s:
 		start = true
-	elif _anchor or p.velocity != _last_vel or p.state != _last_state:
+	elif p.velocity != _last_vel or p.state != _last_state:
 		start = true
 		gap = _sub * edelta
 	if start:
-		# A tick that starts early (a press, a spring) is still a whole game tick,
+		# A tick that starts early (a spring, a stomp) is still a whole game tick,
 		# just started sooner: delta = 1/60 and the game's once-per-tick amounts,
 		# as in every other tick. (Until 2026-12-14 it used the time since the
 		# last tick began instead. In a wall jump, wall_jump_check sets
@@ -274,10 +195,8 @@ func step(edelta: float) -> void :
 			p._apply_chain_leash(DT60)
 		_tick_latch = _latch
 		_latch = {}
-		_floor_changed = false
 		_tick_start_pos = p.global_position
 		p.current_velocity = abs(p.velocity.x)
-		var state_before: String = p.state
 		var split = _SPLIT.get(p.state)
 		if split != null:
 			_post = split[1]
@@ -290,7 +209,6 @@ func step(edelta: float) -> void :
 			_moves = false
 			Callable(p, p.state).call(DT60)
 		_state_after_pre = p.state
-		_wall_entry_tick = state_before != "wall_slide_state" and p.state == "wall_slide_state"
 		_tick_vel = p.velocity
 		_started = true
 		_sub = 0
@@ -324,8 +242,6 @@ func step(edelta: float) -> void :
 				if n != Vector2.ZERO:
 					p.velocity = p.velocity.slide(n)
 			_tick_vel = p.velocity
-		if p.is_on_floor() != floor_before:
-			_floor_changed = true
 	# The hurt box, stomp box and orb box check the world where each tick starts,
 	# the points the game checks. The body still moves (and collides) smoothly.
 	# Without this they would also catch spike corners the game steps past

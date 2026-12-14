@@ -31,7 +31,7 @@
   },
   "help": {
     "about": [
-      "Play at up to 480 FPS. The physics stays the same, and jumps start the moment you press.",
+      "Play at up to 480 FPS. The physics and the jump timing stay exactly as at 60.",
       "Settings > Display: Frame Rate (60 is the normal game) and Show FPS (H hides it)."
     ]
   }
