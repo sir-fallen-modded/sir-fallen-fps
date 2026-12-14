@@ -36,9 +36,17 @@ const HUD_ROW_0: = 75
 const HUD_ROW: = 25
 const SubTick = preload("res://sfmods/uncapped_fps/subtick.gd")
 
+# TEST BUILD (2026-12-14): a jump log for comparing 60 FPS with sub-tick. One line
+# per jump, wall-slide start, apex and landing goes to the game's log file
+# (godot.log in the modded save's logs folder). Set false (and remove the Jump
+# Timing row) before release.
+const JUMP_LOG: = true
+const TIMING_LABELS: = ["Instant", "On the Tick"]
+
 # The settings rows read and write these two (the keys are their names).
 var sf_frame_rate: = 0       # index into RATES
 var sf_show_fps: = false
+var sf_jump_timing: = 0      # TEST: 0 Instant, 1 On the Tick (presses wait for the 60 Hz tick)
 
 var _slices: = 1             # engine ticks per 60 Hz tick, while not held at 60
 var _tas_on: = false
@@ -58,6 +66,8 @@ func _ready() -> void :
 	SFCore.add_settings("display", self, [
 		{"type": "option", "label": "Frame Rate", "key": "sf_frame_rate", "items": LABELS},
 		{"type": "toggle", "label": "Show FPS", "key": "sf_show_fps"},
+		# TEST setting while the wall jump is checked against 60 FPS.
+		{"type": "option", "label": "Jump Timing", "key": "sf_jump_timing", "items": TIMING_LABELS},
 	])
 	# The player's physics tick (SPEC 3.4). Core refuses it without the claim.
 	SFCore.set_player_tick_owner("uncapped_fps", self)
@@ -135,6 +145,12 @@ func slices() -> int:
 
 func tick_mult() -> int:
 	return _slices if active() else 1
+
+
+## Jump Timing "On the Tick": every jump press waits for the 60 Hz tick, as in the
+## game (subtick.gd asks). "Instant" starts the tick at the press.
+func jumps_on_tick() -> bool:
+	return sf_jump_timing == 1
 
 
 func render_save_threshold() -> int:
@@ -276,10 +292,69 @@ func _load() -> void :
 		return
 	sf_frame_rate = clampi(int(cfg.get_value("uncapped_fps", "frame_rate", 0)), 0, RATES.size() - 1)
 	sf_show_fps = bool(cfg.get_value("uncapped_fps", "show_fps", false))
+	sf_jump_timing = clampi(int(cfg.get_value("uncapped_fps", "jump_timing", 0)), 0, TIMING_LABELS.size() - 1)
 
 
 func _save() -> void :
 	var cfg: = ConfigFile.new()
 	cfg.set_value("uncapped_fps", "frame_rate", sf_frame_rate)
 	cfg.set_value("uncapped_fps", "show_fps", sf_show_fps)
+	cfg.set_value("uncapped_fps", "jump_timing", sf_jump_timing)
 	cfg.save(CFG_PATH)
+
+
+# --- TEST: the jump log (JUMP_LOG) ----------------------------------------------
+# Runs every physics tick (60 a second, or every sub-tick slice), before the
+# player, so it sees where the last tick or slice left the knight. y is in the
+# level's pixels: smaller is higher. A jump's "from" is where it started: the
+# knight has already moved one tick (60) or one slice (sub-tick) since then.
+
+var _lg_player = null
+var _lg_vy: = 0.0
+var _lg_state: = ""
+var _lg_floor: = false
+
+
+func _physics_process(_delta: float) -> void :
+	if not JUMP_LOG:
+		return
+	var p = _log_player()
+	if p == null or p != _lg_player:
+		_lg_player = p
+		if p != null:
+			_lg_vy = p.velocity.y
+			_lg_state = str(p.state)
+			_lg_floor = p.is_on_floor()
+		return
+	var vy: float = p.velocity.y
+	var st: = str(p.state)
+	var fl: bool = p.is_on_floor()
+	if vy < 0.0 and vy <= _lg_vy - 50.0:
+		var kind: = "wall jump" if _lg_state == "wall_slide_state" else ("ground jump" if _lg_floor else "air jump")
+		var from_y: float = p.global_position.y - vy / float(Engine.physics_ticks_per_second)
+		_log("%-11s v.y %7.2f  from y %9.3f" % [kind, vy, from_y], p)
+	if st == "wall_slide_state" and _lg_state != st:
+		_log("wall slide starts", p)
+	if _lg_vy < 0.0 and vy >= 0.0 and not fl and st != "wall_slide_state":
+		_log("apex", p)
+	if fl and not _lg_floor:
+		_log("lands", p)
+	_lg_vy = vy
+	_lg_state = st
+	_lg_floor = fl
+
+
+func _log(what: String, p) -> void :
+	var mode: = "60 FPS"
+	if active():
+		mode = "sub-tick %d (%s)" % [60 * _slices, TIMING_LABELS[sf_jump_timing]]
+	print("[Uncapped FPS log] %8.3fs  %-28s  %-40s  x %9.3f  y %9.3f" % [
+		Time.get_ticks_msec() / 1000.0, mode, what, p.global_position.x, p.global_position.y])
+
+
+func _log_player():
+	var root: = get_tree().current_scene
+	if root == null:
+		return null
+	var nodes: = get_tree().get_nodes_in_group("local_player")
+	return nodes[0] if nodes.size() > 0 else null

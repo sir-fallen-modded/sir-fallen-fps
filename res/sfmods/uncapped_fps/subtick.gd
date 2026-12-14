@@ -163,7 +163,8 @@ func _collect_inputs() -> void :
 			# Only a release that can cut the jump short starts a tick early: any
 			# other would add a tick boundary, and that moves what the game counts
 			# in ticks (the one tick to jump after landing on a slope).
-			if a == "jump" and p.just_jumped and not p.is_on_floor() and p.velocity.y < - p.jump_force / 2:
+			if a == "jump" and p.just_jumped and not p.is_on_floor() and p.velocity.y < - p.jump_force / 2 \
+					and not ufps.jumps_on_tick():
 				_anchor = true
 
 
@@ -238,7 +239,9 @@ func step(edelta: float) -> void :
 	on = true
 	var s: int = ufps.slices()
 	_collect_inputs()
-	if _press_now and not _defer_press(s, edelta):
+	# Jump Timing "On the Tick" (a test setting): every press waits for the tick
+	# boundary, as in the game, so only the drawing is sliced.
+	if _press_now and not ufps.jumps_on_tick() and not _defer_press(s, edelta):
 		_anchor = true
 	var start: = false
 	var gap: = DT60
