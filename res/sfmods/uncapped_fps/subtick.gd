@@ -239,15 +239,22 @@ func step(edelta: float) -> void :
 		start = true
 		gap = _sub * edelta
 	if start:
-		# A tick that starts early: its gravity and acceleration use the time
-		# that passed, and so do the amounts the game adds once per tick.
-		p._sf_k = gap / DT60
+		# A tick that starts early (a press, a spring) is still a whole game tick,
+		# just started sooner: delta = 1/60 and the game's once-per-tick amounts,
+		# as in every other tick. (Until 2026-12-14 it used the time since the
+		# last tick began instead. In a wall jump, wall_jump_check sets
+		# velocity.y = -135 and apply_wall_slide_gravity(delta) then takes
+		# gravity * delta off it in the same tick: the game's 1/60 leaves -130, a
+		# few ms left nearly -135, about 2 px higher every time. Springs bounced
+		# higher the same way, and ground jumps lost less speed to friction.)
+		# Only the timers count the time that really passed (timer_offset).
+		p._sf_k = 1.0
 		if _started:
 			if _post != "" and p.state == _state_after_pre:
 				timer_offset = gap
 				p.call(_post)
 				timer_offset = 0.0
-			p._apply_chain_leash(gap)
+			p._apply_chain_leash(DT60)
 		_tick_latch = _latch
 		_latch = {}
 		_floor_changed = false
@@ -257,13 +264,13 @@ func step(edelta: float) -> void :
 		if split != null:
 			_post = split[1]
 			_moves = true
-			p.call(split[0], gap)
+			p.call(split[0], DT60)
 			if split[0] == "_move_pre":
 				_moves = p._mv_moves
 		else:
 			_post = ""
 			_moves = false
-			Callable(p, p.state).call(gap)
+			Callable(p, p.state).call(DT60)
 		_state_after_pre = p.state
 		_tick_vel = p.velocity
 		_started = true

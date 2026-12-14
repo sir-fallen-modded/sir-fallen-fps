@@ -7,3 +7,7 @@
   mod now (it was in Core). The mod owns the player's physics tick through the
   SF API (claim `player_tick`). Spots the TAS through the SF API instead of
   naming its autoload.
+- A tick that starts early (on a jump press, a spring or a stomp) now runs as a
+  whole game tick (1/60 s), like every other tick. Wall jumps left about 2 px
+  higher than in the normal game, springs bounced a little higher, and ground
+  jumps lost a little less speed to friction.
