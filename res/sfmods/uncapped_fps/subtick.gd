@@ -67,6 +67,7 @@ var _tick_latch: = {}         # the ones the current tick reads
 var _anchor: = false          # start the next tick on this engine tick
 var _press_now: = false       # jump pressed on this engine tick
 var _floor_changed: = false   # the knight landed or left the floor during this tick
+var _wall_entry_tick: = false # this tick switched to wall slide (see _defer_press)
 var _tick_vel: = Vector2.ZERO # the velocity this tick moves with
 var _tick_start_pos: = Vector2.ZERO
 var _last_vel: = Vector2.ZERO
@@ -93,6 +94,7 @@ func leave() -> void :
 	on = false
 	_started = false
 	_floor_changed = false
+	_wall_entry_tick = false
 	_latch.clear()
 	_tick_latch.clear()
 	for a in _area_base:
@@ -176,8 +178,20 @@ func _collect_inputs() -> void :
 ## tick at the press would decide it mid-move instead.
 ## A press that can only set the jump buffer waits too: it has nothing to do
 ## now, and the game's buffer lasts one tick from the tick that reads it.
+##
+## And a press in the first tick of a wall slide waits (2026-12-14). In the game,
+## when your head or side touches a wall in tick C, tick C+1 reads a press first
+## (with the double jump used it goes in the buffer) and only then switches to
+## wall slide, so the wall jump comes at C+2. A press during C+1 is read at C+2
+## too. Any press across those two ticks gives the same wall jump at C+2, which
+## is what makes head jump into foot jump repeatable. Starting the tick at a
+## press during C+1 made the wall jump earlier, from wherever the knight was.
 func _defer_press(s: int, edelta: float) -> bool:
-	if not _started or p.state != "move_state":
+	if not _started:
+		return false
+	if _wall_entry_tick and p.state == "wall_slide_state":
+		return true
+	if p.state != "move_state":
 		return false
 	if _floor_changed or _floor_change_ahead(s, edelta):
 		return true
@@ -260,6 +274,7 @@ func step(edelta: float) -> void :
 		_floor_changed = false
 		_tick_start_pos = p.global_position
 		p.current_velocity = abs(p.velocity.x)
+		var state_before: String = p.state
 		var split = _SPLIT.get(p.state)
 		if split != null:
 			_post = split[1]
@@ -272,6 +287,7 @@ func step(edelta: float) -> void :
 			_moves = false
 			Callable(p, p.state).call(DT60)
 		_state_after_pre = p.state
+		_wall_entry_tick = state_before != "wall_slide_state" and p.state == "wall_slide_state"
 		_tick_vel = p.velocity
 		_started = true
 		_sub = 0

@@ -11,3 +11,7 @@
   whole game tick (1/60 s), like every other tick. Wall jumps left about 2 px
   higher than in the normal game, springs bounced a little higher, and ground
   jumps lost a little less speed to friction.
+- A jump press in the first tick of a wall slide waits for the tick, as in the
+  normal game: a press anywhere in the two ticks after your head or side touches
+  a wall gives the same wall jump, so head jump into foot jump lines up the same
+  every time.
