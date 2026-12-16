@@ -2,8 +2,8 @@
 
 Play Sir Fallen at up to 480 FPS with the same physics.
 
-A mod for the [Sir Fallen Mod Manager](../../sf-mod-manager/README.md).
-Repo: `https://github.com/<org>/uncapped_fps` (TODO: org name).
+A mod for the [Sir Fallen Mod Manager](https://github.com/sir-fallen-modded/sf-mod-manager/blob/main/README.md).
+Repo: https://github.com/sir-fallen-modded/sir-fallen-fps
 
 ## What it does
 
@@ -39,7 +39,7 @@ From `../../sf-sdk` (see its README for setup):
 
 To try a change in the game, add this folder in the manager with **Add mod
 folder**. Modded play has its own save (see "Testing in the game safely" in
-[sf-sdk/CONTRIBUTING.md](../../sf-sdk/CONTRIBUTING.md)).
+[sf-sdk/CONTRIBUTING.md](https://github.com/sir-fallen-modded/sf-sdk/blob/main/CONTRIBUTING.md)).
 
 ## Status
 
@@ -52,7 +52,7 @@ until the public release.
 ## Contributing and rules
 
 [CONTRIBUTING.md](CONTRIBUTING.md). Every listed mod follows the
-[mod rules](../../sf-mod-manager/index/MOD_RULES.md).
+[mod rules](https://github.com/sir-fallen-modded/sf-mod-manager/blob/main/index/MOD_RULES.md).
 
 ## Licence
 

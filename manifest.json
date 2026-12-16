@@ -7,7 +7,7 @@
   "description": "Play at up to 480 FPS with the same physics. Settings > Display > Frame Rate.",
   "authors": ["Frogorian"],
   "licence": "MIT",
-  "source": "https://github.com/sir-fallen-mods/uncapped_fps",
+  "source": "https://github.com/sir-fallen-modded/sir-fallen-fps",
   "sf_api": 2,
   "game_builds": ["25522898"],
   "requires": {
