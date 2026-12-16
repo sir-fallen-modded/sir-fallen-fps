@@ -3,17 +3,15 @@
 Play Sir Fallen at up to 480 FPS with the same physics.
 
 A mod for the [Sir Fallen Mod Manager](https://github.com/sir-fallen-modded/sf-mod-manager/blob/main/README.md).
-Repo: https://github.com/sir-fallen-modded/sir-fallen-fps
 
 ## What it does
 
 - Adds two settings in **Settings > Display**:
   - **Frame Rate:** 60 (the normal game) up to 480, or Monitor.
-  - **Show FPS:** an FPS counter. H hides it.
+  - **Show FPS:** an FPS counter.
 - Above 60 FPS it runs the game's 60 Hz rules in small steps ("sub-tick"), drawn
   at your frame rate, so the physics stays the same. Every press is read on the
   game's own 60 Hz ticks, so jumps keep their normal timing too.
-- The TAS still runs at 60 FPS.
 
 ## Keys
 
@@ -40,13 +38,6 @@ From `../../sf-sdk` (see its README for setup):
 To try a change in the game, add this folder in the manager with **Add mod
 folder**. Modded play has its own save (see "Testing in the game safely" in
 [sf-sdk/CONTRIBUTING.md](https://github.com/sir-fallen-modded/sf-sdk/blob/main/CONTRIBUTING.md)).
-
-## Status
-
-On the SF API (manifest 2, sf_api 2). The sub-tick engine is part of this mod
-(`res/sfmods/uncapped_fps/subtick.gd`); the mod owns the player's physics tick
-(claim `player_tick`). Tested in the game. Version stays `1.0.0` until the
-public release.
 
 ## Contributing and rules
 
