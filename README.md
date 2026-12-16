@@ -1,4 +1,4 @@
-# Uncapped FPS
+# Sir Fallen Uncapped FPS Mod
 
 Play Sir Fallen at up to 480 FPS with the same physics.
 
