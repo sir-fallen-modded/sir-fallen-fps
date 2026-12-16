@@ -24,7 +24,7 @@ Repo: `https://github.com/<org>/uncapped_fps` (TODO: org name).
 ## Requirements
 
 - Sir Fallen on Steam, run through the Sir Fallen Mod Manager.
-- Sir Fallen Core 1.0.0 or newer (built into the manager).
+- Sir Fallen Mod API 1.0.0 or newer (built into the manager).
 - It owns the player's physics tick, so it can't run with another mod that does
   the same.
 

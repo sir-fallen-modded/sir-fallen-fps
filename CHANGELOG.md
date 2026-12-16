@@ -4,7 +4,7 @@
 - First release: Frame Rate (60 to 480, or Monitor) and Show FPS in Settings > Display.
 - Above 60, sub-tick: the game's 60 Hz rules, drawn at your frame rate, with jumps starting when you press.
 - Public version (still 1.0.0): manifest 2. The sub-tick engine is part of this
-  mod now (it was in Core). The mod owns the player's physics tick through the
+  mod now (it was in Mod API). The mod owns the player's physics tick through the
   SF API (claim `player_tick`). Spots the TAS through the SF API instead of
   naming its autoload.
 - A tick that starts early (on a jump press, a spring or a stomp) now runs as a

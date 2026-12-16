@@ -1,7 +1,7 @@
 extends Node
 ## Uncapped FPS (autoload SFUncappedFps).
 ##
-## Settings > Display gets two rows (through SFCore.add_settings):
+## Settings > Display gets two rows (through ModAPI.add_settings):
 ##   Frame Rate  60 (Default) / 120 / 144 / 165 / 240 / 280 / 360 / 480 / Monitor
 ##   Show FPS    an FPS counter at the top right, under the timer and any other
 ##               mod's readouts (H hides it with the modded HUD)
@@ -12,7 +12,7 @@ extends Node
 ## the player runs sub-tick (subtick.gd, next to this file): the game's 60 Hz
 ## rules, moved in 1/S slices, with every press read on the game's own 60 Hz ticks. At 60 it
 ## is the game as shipped. This node owns the player's physics tick through the
-## SF API (SFCore.set_player_tick_owner, SPEC 3.4; manifest claim "player_tick").
+## SF API (ModAPI.set_player_tick_owner, SPEC 3.4; manifest claim "player_tick").
 ##
 ## The game stays at its own 60 ticks while TAS is on (TAS counts in 60 Hz
 ## frames and changes the tick rate itself to fast-forward; the frame rate is
@@ -55,18 +55,18 @@ var _engines: = {}                 # player instance id -> sub-tick engine (subt
 func _ready() -> void :
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_load()
-	SFCore.add_settings("display", self, [
+	ModAPI.add_settings("display", self, [
 		{"type": "option", "label": "Frame Rate", "key": "sf_frame_rate", "items": LABELS},
 		{"type": "toggle", "label": "Show FPS", "key": "sf_show_fps"},
 	])
-	# The player's physics tick (SPEC 3.4). Core refuses it without the claim.
-	SFCore.set_player_tick_owner("uncapped_fps", self)
+	# The player's physics tick (SPEC 3.4). Mod API refuses it without the claim.
+	ModAPI.set_player_tick_owner("uncapped_fps", self)
 	_make_fps_label()
 	_apply_frame_rate()
 
 
-# --- the player tick owner (SFCore.set_player_tick_owner, SPEC 3.4) -------------
-# Core's player link asks these every tick. While active() each player gets a
+# --- the player tick owner (ModAPI.set_player_tick_owner, SPEC 3.4) -------------
+# Mod API's player link asks these every tick. While active() each player gets a
 # sub-tick engine, made the first time it is needed, that runs its tick.
 
 func _engine(p, make: bool):
@@ -93,7 +93,7 @@ func player_tick_leave(player) -> void :
 		e.leave()
 
 
-## Every timer the player starts while this mod is on. False: Core calls t.start().
+## Every timer the player starts while this mod is on. False: Mod API calls t.start().
 func start_timer(player, t: Timer) -> bool:
 	var e = _engine(player, false)
 	if e == null:
@@ -123,7 +123,7 @@ func action_just_released(player, action: String):
 	return null
 
 
-# --- what Core asks: SFCore.tick_mult() / render_save_threshold() ----------------
+# --- what Mod API asks: ModAPI.tick_mult() / render_save_threshold() ----------------
 
 func active() -> bool:
 	return _started and _slices > 1 and not _held_at_60()
@@ -188,7 +188,7 @@ func _apply_ticks() -> void :
 func _process(delta: float) -> void :
 	_started = true
 	# An input provider (the TAS) drives the player in 60 Hz frames: hold at 60.
-	var tas_now: bool = SFCore.input_active()
+	var tas_now: bool = ModAPI.input_active()
 	if tas_now != _tas_on:
 		_tas_on = tas_now
 		_apply_frame_rate()
@@ -251,7 +251,7 @@ func _make_fps_label() -> void :
 func _update_fps_label() -> void :
 	if _fps_label == null:
 		return
-	var show: = sf_show_fps and not SFCore.hud_hidden and not _tas_on
+	var show: = sf_show_fps and not ModAPI.hud_hidden and not _tas_on
 	_fps_label.visible = show
 	if not show:
 		return
@@ -262,7 +262,7 @@ func _update_fps_label() -> void :
 	if _timer_label != null and is_instance_valid(_timer_label) and _timer_label.is_visible_in_tree():
 		top = float(HUD_ROW_0)
 	var speed_hud = get_node_or_null("/root/SFSpeedHud")
-	if speed_hud != null and not SFCore.hud_hidden:
+	if speed_hud != null and not ModAPI.hud_hidden:
 		top = float(HUD_ROW_0 + 2 * HUD_ROW)
 	_fps_label.offset_top = top
 	_fps_label.offset_bottom = top + HUD_ROW

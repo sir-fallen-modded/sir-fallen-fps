@@ -11,7 +11,7 @@
   "sf_api": 2,
   "game_builds": ["25522898"],
   "requires": {
-    "core": ">=1.0.0"
+    "modapi": ">=1.0.0"
   },
   "conflicts": [],
   "load_after": [],

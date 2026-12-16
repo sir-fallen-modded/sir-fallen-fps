@@ -1,10 +1,10 @@
 extends RefCounted
-## Uncapped FPS: the sub-tick engine (it was in Core until the public version).
+## Uncapped FPS: the sub-tick engine (it was in Mod API until the public version).
 ## The mod owns the player's physics tick through the SF API (SPEC 3.4):
 ## uncapped_fps.gd makes one of these per player and hands it the tick while
 ## active() (a frame rate above 60). With the mod off, or at 60, it is never
 ## made and the player runs the game's own code. The player's side (the
-## _move_pre / _move_post halves, _sf_k, _sf_start, ...) is in Core's player link.
+## _move_pre / _move_post halves, _sf_k, _sf_start, ...) is in Mod API's player link.
 ##
 ## The engine ticks S times per 60 Hz tick (S = the mod's slices(): 120 FPS
 ## is 2, 240 is 4, 480 is 8). The player's logic still runs once per 60 Hz tick,

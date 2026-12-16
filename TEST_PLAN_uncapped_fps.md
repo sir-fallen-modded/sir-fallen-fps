@@ -4,14 +4,14 @@
 
 Nothing here has run in the game. The agent never starts the game or Godot.
 
-What changed: the sub-tick engine moved from Core (`sfmods/core/subtick.gd`)
+What changed: the sub-tick engine moved from Mod API (`sfmods/modapi/subtick.gd`)
 into this mod (`sfmods/uncapped_fps/subtick.gd`). The mod now owns the
-player's physics tick through `SFCore.set_player_tick_owner` (SPEC 3.4), with
+player's physics tick through `ModAPI.set_player_tick_owner` (SPEC 3.4), with
 the claim `player_tick`. The engine's code is the same; only where it lives and
-who hands it the tick changed. TAS is spotted through `SFCore.input_active()`
+who hands it the tick changed. TAS is spotted through `ModAPI.input_active()`
 instead of reading TASManager.
 
-Use the next-edition manager with the new Core (Core no longer has the stubs or
+Use the next-edition manager with the new Mod API (Mod API no longer has the stubs or
 the v1 bridge, so old v1 mods don't work with it).
 
 **Checked without the game:** `sfmod check`, `sfmod build all`, the index
@@ -22,7 +22,7 @@ read, never run.
 - [ ] Turn on Uncapped FPS only. Play. The game reaches a level.
 - [ ] `sf_report.json`: `claims.player_tick` is `uncapped_fps`;
       `registrations.uncapped_fps` has `player_tick`; `after_startup.tick_owner`
-      is `uncapped_fps`; no SFCore warning about "without claiming".
+      is `uncapped_fps`; no ModAPI warning about "without claiming".
 - [ ] Settings > Display shows Frame Rate and Show FPS, as before.
 
 ### U2. Same play as before at 120 / 240 / 480 (SPEC 15.4) (UNTESTED)
