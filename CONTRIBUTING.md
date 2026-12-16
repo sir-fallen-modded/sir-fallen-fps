@@ -6,7 +6,7 @@ change, how review works, commit style, and how to test in the game safely
 (modded play has its own save).
 
 - Code of conduct: [sf-sdk/CODE_OF_CONDUCT.md](../../sf-sdk/CODE_OF_CONDUCT.md).
-- Rules every listed mod follows: [MOD_RULES.md](../../sf-mods-index/MOD_RULES.md).
+- Rules every listed mod follows: [MOD_RULES.md](../../sf-mod-manager/index/MOD_RULES.md).
 - Security problems: [sf-sdk/SECURITY.md](../../sf-sdk/SECURITY.md), not a
   public issue.
 
