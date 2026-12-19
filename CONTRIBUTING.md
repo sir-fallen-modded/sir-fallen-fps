@@ -12,5 +12,5 @@ change, how review works, commit style, and how to test in the game safely
 
 In short: open an issue for anything big, send a pull request, run
 `.\sfmod.ps1 check uncapped_fps` in `sf-sdk` first, and say how you tested it. Don't
-change the version (it stays `1.0.0` until the public release); add notes
-under `## 1.0.0` in `CHANGELOG.md`. Frogorian reviews and merges.
+change the version: it's raised when a release is made ([VERSIONING.md](https://github.com/sir-fallen-modded/sf-sdk/blob/main/docs/VERSIONING.md)).
+Add notes under `## Unreleased` at the top of `CHANGELOG.md`. Frogorian reviews and merges.
